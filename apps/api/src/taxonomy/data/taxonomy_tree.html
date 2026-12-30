@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collabrix Taxonomy Tree (Vertical)</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel-bg: #111827;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Top Bar */
+    #topbar {
+      height: 52px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 10;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-text {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-input {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: var(--text);
+      font-size: 13px;
+      width: 250px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover {
+      background: #27354a;
+      border-color: #475569;
+    }
+
+    /* Main Container */
+    #main-container {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Canvas Area */
+    #canvas-container {
+      flex: 1;
+      height: 100%;
+      position: relative;
+      background: var(--bg);
+      cursor: grab;
+      overflow: hidden;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    svg#tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Links & Nodes in Vertical Tree */
+    .link-path {
+      fill: none;
+      stroke: #334155;
+      stroke-width: 1.5px;
+      transition: stroke 0.2s, stroke-width 0.2s;
+    }
+
+    .link-path.active {
+      stroke: var(--accent);
+      stroke-width: 2.5px;
+    }
+
+    .tree-node {
+      cursor: pointer;
+    }
+
+    .node-rect {
+      fill: var(--card-bg);
+      stroke: var(--border);
+      stroke-width: 1.5px;
+      rx: 6px;
+      ry: 6px;
+      transition: stroke 0.15s, fill 0.15s, filter 0.15s;
+    }
+
+    .tree-node:hover .node-rect {
+      stroke: #ffffff;
+      fill: #223047;
+    }
+
+    .tree-node.selected .node-rect {
+      stroke: var(--accent);
+      stroke-width: 2.5px;
+      fill: #162a45;
+      filter: drop-shadow(0 0 10px var(--accent-glow));
+    }
+
+    .tree-node.matched .node-rect {
+      stroke: #fbbf24;
+      stroke-width: 2.5px;
+      fill: #2e2612;
+      filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.4));
+    }
+
+    .node-title {
+      font-size: 11px;
+      font-weight: 600;
+      fill: #ffffff;
+      pointer-events: none;
+    }
+
+    .node-type-tag {
+      font-size: 8.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+    }
+
+    .node-type-dot {
+      pointer-events: none;
+    }
+
+    /* Zoom HUD */
+    .zoom-hud {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+    .zoom-btn {
+      width: 32px;
+      height: 32px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .zoom-btn:hover {
+      background: #27354a;
+    }
+
+    /* Sidebar */
+    #sidebar {
+      width: 380px;
+      height: 100%;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      user-select: text;
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .sidebar-id {
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--accent);
+      margin-top: 4px;
+    }
+
+    .sidebar-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      width: fit-content;
+    }
+
+    .tag-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .aliases-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .alias-chip {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    .clickable-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .clickable-row:hover {
+      background: #27354a;
+      border-color: var(--accent);
+    }
+
+    .children-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .json-box {
+      background: #080c14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      max-height: 250px;
+    }
+
+    .stats-card {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stat-item {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .stat-lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div id="topbar">
+    <div class="title-group">
+      <span class="title-text">Collabrix Taxonomy Tree (Vertical)</span>
+      <span class="badge" id="totalNodesBadge">151 Nodes</span>
+    </div>
+
+    <div class="top-controls">
+      <input type="text" id="searchInput" class="search-input" placeholder="Search node or alias (React, Docker, AI)..." />
+      <button class="btn" id="btnCenterRoot">Center Root</button>
+      <button class="btn" id="btnFitAll">Fit All</button>
+      <button class="btn" id="btnReset">Reset Zoom</button>
+    </div>
+  </div>
+
+  <!-- Workspace -->
+  <div id="main-container">
+    <!-- SVG Tree Canvas -->
+    <div id="canvas-container">
+      <div class="zoom-hud">
+        <button class="zoom-btn" id="btnZoomIn" title="Zoom In">+</button>
+        <button class="zoom-btn" id="btnZoomOut" title="Zoom Out">−</button>
+        <button class="zoom-btn" id="btnZoomCenter" title="Center on Root">⊙</button>
+      </div>
+
+      <svg id="tree-svg">
+        <defs>
+          <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1" fill="#1e293b" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#dotGrid)" />
+        <g id="viewport">
+          <g id="links-group"></g>
+          <g id="nodes-group"></g>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Details Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title" id="sbTitle">Computer Science</div>
+        <div class="sidebar-id" id="sbId">computer_science</div>
+      </div>
+
+      <div class="sidebar-body">
+        <!-- Classification -->
+        <div>
+          <div class="section-title">Classification</div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <div class="tag-pill" id="sbTypeBadge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc;">
+              <span class="tag-dot" id="sbTypeDot" style="background: #a855f7;"></span>
+              <span id="sbType">domain</span>
+            </div>
+            <div class="tag-pill" style="background: rgba(255, 255, 255, 0.08); color: #cbd5e1;">
+              Depth <span id="sbDepth" style="margin-left: 4px; font-weight: 700;">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hierarchy Stats -->
+        <div>
+          <div class="section-title">Subtree Stats</div>
+          <div class="stats-card">
+            <div class="stat-item">
+              <div class="stat-val" id="sbDescendantsCount">150</div>
+              <div class="stat-lbl">Descendants</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val" id="sbChildrenCount">6</div>
+              <div class="stat-lbl">Direct Children</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parent Node -->
+        <div id="sbParentSection">
+          <div class="section-title">Parent Node</div>
+          <div class="clickable-row" id="sbParentRow">
+            <span id="sbParentName">None (Root)</span>
+            <span class="badge" id="sbParentBadge">ROOT</span>
+          </div>
+        </div>
+
+        <!-- Aliases -->
+        <div>
+          <div class="section-title">Aliases</div>
+          <div class="aliases-list" id="sbAliasesList"></div>
+        </div>
+
+        <!-- Direct Children -->
+        <div>
+          <div class="section-title">Direct Children (<span id="sbChildrenTotal">0</span>)</div>
+          <div class="children-list" id="sbChildrenList"></div>
+        </div>
+
+        <!-- Raw JSON -->
+        <div>
+          <div class="section-title">Raw Node Data (JSON)</div>
+          <div class="json-box" id="sbJsonBox"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Embedded Raw Taxonomy Data -->
+  <script id="taxonomy-raw-data" type="application/json">
+{
+  "metadata": {
+    "root": "computer_science",
+    "total_nodes": 151,
+    "max_depth": 5,
+    "description": "Collabrix 2.0 Technical Knowledge Hierarchy (Single-Parent Rooted Tree)"
+  },
+  "nodes": {
+    "computer_science": {
+      "id": "computer_science",
+      "canonical_name": "Computer Science",
+      "type": "domain",
+      "parent_id": null,
+      "depth": 0,
+      "aliases": [
+        "cs",
+        "computing"
+      ]
+    },
+    "software_development": {
+      "id": "software_development",
+      "canonical_name": "Software Development",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "software engineering",
+        "swe",
+        "software dev"
+      ]
+    },
+    "ai_machine_learning": {
+      "id": "ai_machine_learning",
+      "canonical_name": "AI / ML",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "artificial intelligence",
+        "machine learning",
+        "ai",
+        "ml",
+        "ai/ml"
+      ]
+    },
+    "cloud_devops": {
+      "id": "cloud_devops",
+      "canonical_name": "Cloud & DevOps",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "cloud computing",
+        "devops",
+        "cloud infrastructure"
+      ]
+    },
+    "data_systems": {
+      "id": "data_systems",
+      "canonical_name": "Data Systems & Analytics",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "data",
+        "data engineering",
+        "big data",
+        "analytics"
+      ]
+    },
+    "cybersecurity": {
+      "id": "cybersecurity",
+      "canonical_name": "Cybersecurity",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "security",
+        "infosec",
+        "information security"
+      ]
+    },
+    "design_ux": {
+      "id": "design_ux",
+      "canonical_name": "Design & UX",
+      "type": "domain",
+      "parent_id": "computer_science",
+      "depth": 1,
+      "aliases": [
+        "ui/ux",
+        "product design",
+        "design"
+      ]
+    },
+    "web_development": {
+      "id": "web_development",
+      "canonical_name": "Web Development",
+      "type": "subdomain",
+      "parent_id": "software_development",
+      "depth": 2,
+      "aliases": [
+        "web dev",
+        "web"
+      ]
+    },
+    "mobile_development": {
+      "id": "mobile_development",
+      "canonical_name": "Mobile Development",
+      "type": "subdomain",
+      "parent_id": "software_development",
+      "depth": 2,
+      "aliases": [
+        "mobile dev",
+        "mobile apps"
+      ]
+    },
+    "systems_programming": {
+      "id": "systems_programming",
+      "canonical_name": "Systems Programming",
+      "type": "subdomain",
+      "parent_id": "software_development",
+      "depth": 2,
+      "aliases": [
+        "low-level programming",
+        "embedded"
+      ]
+    },
+    "programming_languages": {
+      "id": "programming_languages",
+      "canonical_name": "Programming Languages",
+      "type": "subdomain",
+      "parent_id": "software_development",
+      "depth": 2,
+      "aliases": [
+        "languages",
+        "coding languages"
+      ]
+    },
+    "generative_ai": {
+      "id": "generative_ai",
+      "canonical_name": "Generative AI",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "genai",
+        "gen ai"
+      ]
+    },
+    "natural_language_processing": {
+      "id": "natural_language_processing",
+      "canonical_name": "Natural Language Processing",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "nlp"
+      ]
+    },
+    "agentic_ai": {
+      "id": "agentic_ai",
+      "canonical_name": "Agentic AI",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "ai agents",
+        "autonomous agents"
+      ]
+    },
+    "machine_learning_core": {
+      "id": "machine_learning_core",
+      "canonical_name": "Machine Learning Core",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "classical ml",
+        "core ml"
+      ]
+    },
+    "computer_vision": {
+      "id": "computer_vision",
+      "canonical_name": "Computer Vision",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "cv",
+        "vision"
+      ]
+    },
+    "mlops": {
+      "id": "mlops",
+      "canonical_name": "MLOps",
+      "type": "subdomain",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "ml operations",
+        "machine learning operations"
+      ]
+    },
+    "cloud_platforms": {
+      "id": "cloud_platforms",
+      "canonical_name": "Cloud Platforms",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "cloud providers",
+        "public cloud"
+      ]
+    },
+    "containerization_orchestration": {
+      "id": "containerization_orchestration",
+      "canonical_name": "Containerization & Orchestration",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "containers"
+      ]
+    },
+    "infrastructure_as_code": {
+      "id": "infrastructure_as_code",
+      "canonical_name": "Infrastructure as Code",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "iac"
+      ]
+    },
+    "ci_cd": {
+      "id": "ci_cd",
+      "canonical_name": "CI/CD",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "continuous integration",
+        "continuous delivery",
+        "continuous deployment"
+      ]
+    },
+    "operating_systems": {
+      "id": "operating_systems",
+      "canonical_name": "Operating Systems",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "os",
+        "systems"
+      ]
+    },
+    "observability_monitoring": {
+      "id": "observability_monitoring",
+      "canonical_name": "Observability & Monitoring",
+      "type": "subdomain",
+      "parent_id": "cloud_devops",
+      "depth": 2,
+      "aliases": [
+        "monitoring",
+        "telemetry",
+        "logging"
+      ]
+    },
+    "databases": {
+      "id": "databases",
+      "canonical_name": "Databases",
+      "type": "subdomain",
+      "parent_id": "data_systems",
+      "depth": 2,
+      "aliases": [
+        "database systems",
+        "db",
+        "data storage"
+      ]
+    },
+    "data_warehousing": {
+      "id": "data_warehousing",
+      "canonical_name": "Data Warehousing",
+      "type": "subdomain",
+      "parent_id": "data_systems",
+      "depth": 2,
+      "aliases": [
+        "data warehouse",
+        "analytics warehouse"
+      ]
+    },
+    "data_engineering": {
+      "id": "data_engineering",
+      "canonical_name": "Data Engineering",
+      "type": "subdomain",
+      "parent_id": "data_systems",
+      "depth": 2,
+      "aliases": [
+        "data pipelines",
+        "etl",
+        "elt"
+      ]
+    },
+    "data_processing": {
+      "id": "data_processing",
+      "canonical_name": "Data Processing & Science",
+      "type": "subdomain",
+      "parent_id": "data_systems",
+      "depth": 2,
+      "aliases": [
+        "data science",
+        "analytics"
+      ]
+    },
+    "ui_design": {
+      "id": "ui_design",
+      "canonical_name": "UI Design",
+      "type": "subdomain",
+      "parent_id": "design_ux",
+      "depth": 2,
+      "aliases": [
+        "user interface design",
+        "visual design"
+      ]
+    },
+    "ux_design": {
+      "id": "ux_design",
+      "canonical_name": "UX Design",
+      "type": "subdomain",
+      "parent_id": "design_ux",
+      "depth": 2,
+      "aliases": [
+        "user experience design",
+        "product design"
+      ]
+    },
+    "application_security": {
+      "id": "application_security",
+      "canonical_name": "Application Security",
+      "type": "subdomain",
+      "parent_id": "cybersecurity",
+      "depth": 2,
+      "aliases": [
+        "appsec"
+      ]
+    },
+    "network_security": {
+      "id": "network_security",
+      "canonical_name": "Network Security",
+      "type": "subdomain",
+      "parent_id": "cybersecurity",
+      "depth": 2,
+      "aliases": [
+        "netsec"
+      ]
+    },
+    "frontend_development": {
+      "id": "frontend_development",
+      "canonical_name": "Frontend Development",
+      "type": "concept",
+      "parent_id": "web_development",
+      "depth": 3,
+      "aliases": [
+        "frontend",
+        "front-end",
+        "client-side"
+      ]
+    },
+    "backend_development": {
+      "id": "backend_development",
+      "canonical_name": "Backend Development",
+      "type": "concept",
+      "parent_id": "web_development",
+      "depth": 3,
+      "aliases": [
+        "backend",
+        "back-end",
+        "server-side"
+      ]
+    },
+    "api_technologies": {
+      "id": "api_technologies",
+      "canonical_name": "API Technologies",
+      "type": "concept",
+      "parent_id": "web_development",
+      "depth": 3,
+      "aliases": [
+        "apis",
+        "web apis",
+        "rest",
+        "graphql"
+      ]
+    },
+    "html": {
+      "id": "html",
+      "canonical_name": "HTML",
+      "type": "technology",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "html5"
+      ]
+    },
+    "css": {
+      "id": "css",
+      "canonical_name": "CSS",
+      "type": "technology",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "css3",
+        "stylesheets"
+      ]
+    },
+    "tailwindcss": {
+      "id": "tailwindcss",
+      "canonical_name": "TailwindCSS",
+      "type": "framework",
+      "parent_id": "css",
+      "depth": 5,
+      "aliases": [
+        "tailwind",
+        "tailwind css"
+      ]
+    },
+    "sass_scss": {
+      "id": "sass_scss",
+      "canonical_name": "Sass/SCSS",
+      "type": "tool",
+      "parent_id": "css",
+      "depth": 5,
+      "aliases": [
+        "sass",
+        "scss"
+      ]
+    },
+    "react": {
+      "id": "react",
+      "canonical_name": "React",
+      "type": "framework",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "reactjs",
+        "react.js",
+        "react js"
+      ]
+    },
+    "vue": {
+      "id": "vue",
+      "canonical_name": "Vue",
+      "type": "framework",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "vuejs",
+        "vue.js",
+        "vue 3"
+      ]
+    },
+    "angular": {
+      "id": "angular",
+      "canonical_name": "Angular",
+      "type": "framework",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "angularjs",
+        "angular.js",
+        "angular 2+"
+      ]
+    },
+    "svelte": {
+      "id": "svelte",
+      "canonical_name": "Svelte",
+      "type": "framework",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "sveltekit",
+        "svelte.js"
+      ]
+    },
+    "nextjs": {
+      "id": "nextjs",
+      "canonical_name": "Next.js",
+      "type": "framework",
+      "parent_id": "react",
+      "depth": 5,
+      "aliases": [
+        "next",
+        "next js",
+        "next.js"
+      ]
+    },
+    "redux": {
+      "id": "redux",
+      "canonical_name": "Redux",
+      "type": "library",
+      "parent_id": "react",
+      "depth": 5,
+      "aliases": [
+        "redux toolkit",
+        "rtk"
+      ]
+    },
+    "nodejs": {
+      "id": "nodejs",
+      "canonical_name": "Node.js",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "node",
+        "nodejs",
+        "node js"
+      ]
+    },
+    "express": {
+      "id": "express",
+      "canonical_name": "Express",
+      "type": "framework",
+      "parent_id": "nodejs",
+      "depth": 5,
+      "aliases": [
+        "expressjs",
+        "express.js",
+        "express js"
+      ]
+    },
+    "nestjs": {
+      "id": "nestjs",
+      "canonical_name": "NestJS",
+      "type": "framework",
+      "parent_id": "nodejs",
+      "depth": 5,
+      "aliases": [
+        "nest.js",
+        "nest"
+      ]
+    },
+    "fastapi": {
+      "id": "fastapi",
+      "canonical_name": "FastAPI",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "fast api"
+      ]
+    },
+    "django": {
+      "id": "django",
+      "canonical_name": "Django",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "django rest framework",
+        "drf"
+      ]
+    },
+    "flask": {
+      "id": "flask",
+      "canonical_name": "Flask",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "flask framework"
+      ]
+    },
+    "spring_boot": {
+      "id": "spring_boot",
+      "canonical_name": "Spring Boot",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "spring",
+        "springboot"
+      ]
+    },
+    "aspnet_core": {
+      "id": "aspnet_core",
+      "canonical_name": "ASP.NET Core",
+      "type": "framework",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        ".net core",
+        "asp.net",
+        "dotnet"
+      ]
+    },
+    "rest_api": {
+      "id": "rest_api",
+      "canonical_name": "REST APIs",
+      "type": "technology",
+      "parent_id": "api_technologies",
+      "depth": 4,
+      "aliases": [
+        "rest",
+        "restful",
+        "restful api"
+      ]
+    },
+    "graphql": {
+      "id": "graphql",
+      "canonical_name": "GraphQL",
+      "type": "technology",
+      "parent_id": "api_technologies",
+      "depth": 4,
+      "aliases": [
+        "gql"
+      ]
+    },
+    "grpc": {
+      "id": "grpc",
+      "canonical_name": "gRPC",
+      "type": "technology",
+      "parent_id": "api_technologies",
+      "depth": 4,
+      "aliases": [
+        "grpc-web"
+      ]
+    },
+    "websockets": {
+      "id": "websockets",
+      "canonical_name": "WebSockets",
+      "type": "technology",
+      "parent_id": "api_technologies",
+      "depth": 4,
+      "aliases": [
+        "websocket",
+        "ws"
+      ]
+    },
+    "cross_platform_mobile": {
+      "id": "cross_platform_mobile",
+      "canonical_name": "Cross-Platform Mobile",
+      "type": "concept",
+      "parent_id": "mobile_development",
+      "depth": 3,
+      "aliases": [
+        "hybrid mobile"
+      ]
+    },
+    "native_ios": {
+      "id": "native_ios",
+      "canonical_name": "iOS Development",
+      "type": "concept",
+      "parent_id": "mobile_development",
+      "depth": 3,
+      "aliases": [
+        "ios",
+        "apple mobile",
+        "iphone"
+      ]
+    },
+    "native_android": {
+      "id": "native_android",
+      "canonical_name": "Android Development",
+      "type": "concept",
+      "parent_id": "mobile_development",
+      "depth": 3,
+      "aliases": [
+        "android",
+        "android dev"
+      ]
+    },
+    "react_native": {
+      "id": "react_native",
+      "canonical_name": "React Native",
+      "type": "framework",
+      "parent_id": "cross_platform_mobile",
+      "depth": 4,
+      "aliases": [
+        "react-native",
+        "rn"
+      ]
+    },
+    "flutter": {
+      "id": "flutter",
+      "canonical_name": "Flutter",
+      "type": "framework",
+      "parent_id": "cross_platform_mobile",
+      "depth": 4,
+      "aliases": [
+        "flutter framework",
+        "dart flutter"
+      ]
+    },
+    "swift": {
+      "id": "swift",
+      "canonical_name": "Swift",
+      "type": "programming_language",
+      "parent_id": "native_ios",
+      "depth": 4,
+      "aliases": [
+        "swift language"
+      ]
+    },
+    "swiftui": {
+      "id": "swiftui",
+      "canonical_name": "SwiftUI",
+      "type": "framework",
+      "parent_id": "native_ios",
+      "depth": 4,
+      "aliases": [
+        "swift ui"
+      ]
+    },
+    "kotlin": {
+      "id": "kotlin",
+      "canonical_name": "Kotlin",
+      "type": "programming_language",
+      "parent_id": "native_android",
+      "depth": 4,
+      "aliases": [
+        "kotlin language"
+      ]
+    },
+    "jetpack_compose": {
+      "id": "jetpack_compose",
+      "canonical_name": "Jetpack Compose",
+      "type": "framework",
+      "parent_id": "native_android",
+      "depth": 4,
+      "aliases": [
+        "compose"
+      ]
+    },
+    "javascript": {
+      "id": "javascript",
+      "canonical_name": "JavaScript",
+      "type": "technology",
+      "parent_id": "web_development",
+      "depth": 3,
+      "aliases": [
+        "javascript",
+        "js"
+      ]
+    },
+    "typescript": {
+      "id": "typescript",
+      "canonical_name": "TypeScript",
+      "type": "technology",
+      "parent_id": "web_development",
+      "depth": 3,
+      "aliases": [
+        "typescript",
+        "ts"
+      ]
+    },
+    "python": {
+      "id": "python",
+      "canonical_name": "Python",
+      "type": "technology",
+      "parent_id": "software_development",
+      "depth": 2,
+      "aliases": [
+        "python",
+        "py",
+        "python3"
+      ]
+    },
+    "java": {
+      "id": "java",
+      "canonical_name": "Java",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "java",
+        "java 17",
+        "java 21",
+        "java se"
+      ]
+    },
+    "golang": {
+      "id": "golang",
+      "canonical_name": "Go",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "golang",
+        "go",
+        "go language"
+      ]
+    },
+    "rust": {
+      "id": "rust",
+      "canonical_name": "Rust",
+      "type": "technology",
+      "parent_id": "systems_programming",
+      "depth": 3,
+      "aliases": [
+        "rust",
+        "rustlang"
+      ]
+    },
+    "cpp": {
+      "id": "cpp",
+      "canonical_name": "C++",
+      "type": "technology",
+      "parent_id": "systems_programming",
+      "depth": 3,
+      "aliases": [
+        "cpp",
+        "c++",
+        "c plus plus"
+      ]
+    },
+    "csharp": {
+      "id": "csharp",
+      "canonical_name": "C#",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "c#",
+        "csharp",
+        "c sharp",
+        ".net",
+        "dotnet"
+      ]
+    },
+    "llms": {
+      "id": "llms",
+      "canonical_name": "Large Language Models",
+      "type": "concept",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "llm",
+        "llms",
+        "large language model",
+        "foundation models"
+      ]
+    },
+    "prompt_engineering": {
+      "id": "prompt_engineering",
+      "canonical_name": "Prompt Engineering",
+      "type": "technique",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "prompting",
+        "in-context learning"
+      ]
+    },
+    "rag": {
+      "id": "rag",
+      "canonical_name": "Retrieval-Augmented Generation",
+      "type": "technique",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "rag",
+        "retrieval augmented generation"
+      ]
+    },
+    "fine_tuning": {
+      "id": "fine_tuning",
+      "canonical_name": "Fine-Tuning",
+      "type": "technique",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "model fine-tuning",
+        "lora",
+        "qlora",
+        "peft"
+      ]
+    },
+    "langchain": {
+      "id": "langchain",
+      "canonical_name": "LangChain",
+      "type": "framework",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "langchain framework",
+        "langgraph"
+      ]
+    },
+    "llamaindex": {
+      "id": "llamaindex",
+      "canonical_name": "LlamaIndex",
+      "type": "framework",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "llama-index",
+        "gpt index"
+      ]
+    },
+    "openai_api": {
+      "id": "openai_api",
+      "canonical_name": "OpenAI API",
+      "type": "tool",
+      "parent_id": "generative_ai",
+      "depth": 3,
+      "aliases": [
+        "openai",
+        "gpt-4",
+        "chatgpt api"
+      ]
+    },
+    "agentic_frameworks": {
+      "id": "agentic_frameworks",
+      "canonical_name": "Agentic Frameworks",
+      "type": "concept",
+      "parent_id": "agentic_ai",
+      "depth": 3,
+      "aliases": [
+        "agent framework",
+        "agentic architecture"
+      ]
+    },
+    "autogpt": {
+      "id": "autogpt",
+      "canonical_name": "AutoGPT",
+      "type": "tool",
+      "parent_id": "agentic_frameworks",
+      "depth": 4,
+      "aliases": [
+        "auto-gpt",
+        "autogpt agent"
+      ]
+    },
+    "multi_agent_systems": {
+      "id": "multi_agent_systems",
+      "canonical_name": "Multi-Agent Systems",
+      "type": "technique",
+      "parent_id": "agentic_ai",
+      "depth": 3,
+      "aliases": [
+        "multi-agent",
+        "multiagent",
+        "crewai",
+        "autogen"
+      ]
+    },
+    "react_agent_pattern": {
+      "id": "react_agent_pattern",
+      "canonical_name": "ReAct",
+      "type": "technique",
+      "parent_id": "agentic_ai",
+      "depth": 3,
+      "aliases": [
+        "reasoning and acting",
+        "react pattern",
+        "react prompting"
+      ]
+    },
+    "tool_use": {
+      "id": "tool_use",
+      "canonical_name": "Tool Use",
+      "type": "technique",
+      "parent_id": "agentic_ai",
+      "depth": 3,
+      "aliases": [
+        "function calling",
+        "tool calling",
+        "external tools"
+      ]
+    },
+    "named_entity_recognition": {
+      "id": "named_entity_recognition",
+      "canonical_name": "Named Entity Recognition",
+      "type": "technique",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "ner"
+      ]
+    },
+    "text_classification": {
+      "id": "text_classification",
+      "canonical_name": "Text Classification",
+      "type": "technique",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "sentiment analysis",
+        "topic modeling"
+      ]
+    },
+    "nltk": {
+      "id": "nltk",
+      "canonical_name": "Natural Language Toolkit (NLTK)",
+      "type": "library",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "nltk"
+      ]
+    },
+    "spacy": {
+      "id": "spacy",
+      "canonical_name": "spaCy",
+      "type": "library",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "spacy library"
+      ]
+    },
+    "huggingface": {
+      "id": "huggingface",
+      "canonical_name": "Hugging Face",
+      "type": "tool",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "huggingface",
+        "hf",
+        "hugging face hub"
+      ]
+    },
+    "transformers": {
+      "id": "transformers",
+      "canonical_name": "Transformers",
+      "type": "library",
+      "parent_id": "natural_language_processing",
+      "depth": 3,
+      "aliases": [
+        "huggingface transformers",
+        "transformer models"
+      ]
+    },
+    "supervised_learning": {
+      "id": "supervised_learning",
+      "canonical_name": "Supervised Learning",
+      "type": "concept",
+      "parent_id": "machine_learning_core",
+      "depth": 3,
+      "aliases": [
+        "regression",
+        "classification"
+      ]
+    },
+    "unsupervised_learning": {
+      "id": "unsupervised_learning",
+      "canonical_name": "Unsupervised Learning",
+      "type": "concept",
+      "parent_id": "machine_learning_core",
+      "depth": 3,
+      "aliases": [
+        "clustering",
+        "dimensionality reduction"
+      ]
+    },
+    "deep_learning": {
+      "id": "deep_learning",
+      "canonical_name": "Deep Learning",
+      "type": "concept",
+      "parent_id": "machine_learning_core",
+      "depth": 3,
+      "aliases": [
+        "neural networks",
+        "dl"
+      ]
+    },
+    "pytorch": {
+      "id": "pytorch",
+      "canonical_name": "PyTorch",
+      "type": "framework",
+      "parent_id": "deep_learning",
+      "depth": 4,
+      "aliases": [
+        "torch"
+      ]
+    },
+    "tensorflow": {
+      "id": "tensorflow",
+      "canonical_name": "TensorFlow",
+      "type": "framework",
+      "parent_id": "deep_learning",
+      "depth": 4,
+      "aliases": [
+        "tf",
+        "keras"
+      ]
+    },
+    "scikit_learn": {
+      "id": "scikit_learn",
+      "canonical_name": "Scikit-learn",
+      "type": "library",
+      "parent_id": "machine_learning_core",
+      "depth": 3,
+      "aliases": [
+        "sklearn",
+        "scikit learn"
+      ]
+    },
+    "mlflow": {
+      "id": "mlflow",
+      "canonical_name": "MLflow",
+      "type": "tool",
+      "parent_id": "mlops",
+      "depth": 3,
+      "aliases": [
+        "ml flow"
+      ]
+    },
+    "kubeflow": {
+      "id": "kubeflow",
+      "canonical_name": "Kubeflow",
+      "type": "tool",
+      "parent_id": "mlops",
+      "depth": 3,
+      "aliases": [
+        "kube flow"
+      ]
+    },
+    "seldon": {
+      "id": "seldon",
+      "canonical_name": "Seldon",
+      "type": "tool",
+      "parent_id": "mlops",
+      "depth": 3,
+      "aliases": [
+        "seldon core"
+      ]
+    },
+    "weights_and_biases": {
+      "id": "weights_and_biases",
+      "canonical_name": "Weights & Biases",
+      "type": "tool",
+      "parent_id": "mlops",
+      "depth": 3,
+      "aliases": [
+        "wandb",
+        "w&b"
+      ]
+    },
+    "model_deployment": {
+      "id": "model_deployment",
+      "canonical_name": "Model Deployment",
+      "type": "technique",
+      "parent_id": "mlops",
+      "depth": 3,
+      "aliases": [
+        "model serving",
+        "inference serving"
+      ]
+    },
+    "aws": {
+      "id": "aws",
+      "canonical_name": "AWS",
+      "type": "technology",
+      "parent_id": "cloud_platforms",
+      "depth": 3,
+      "aliases": [
+        "amazon web services",
+        "amazon cloud"
+      ]
+    },
+    "gcp": {
+      "id": "gcp",
+      "canonical_name": "GCP",
+      "type": "technology",
+      "parent_id": "cloud_platforms",
+      "depth": 3,
+      "aliases": [
+        "google cloud platform",
+        "google cloud"
+      ]
+    },
+    "azure": {
+      "id": "azure",
+      "canonical_name": "Azure",
+      "type": "technology",
+      "parent_id": "cloud_platforms",
+      "depth": 3,
+      "aliases": [
+        "microsoft azure"
+      ]
+    },
+    "serverless": {
+      "id": "serverless",
+      "canonical_name": "Serverless",
+      "type": "concept",
+      "parent_id": "cloud_platforms",
+      "depth": 3,
+      "aliases": [
+        "serverless computing",
+        "faas"
+      ]
+    },
+    "aws_lambda": {
+      "id": "aws_lambda",
+      "canonical_name": "Lambda",
+      "type": "tool",
+      "parent_id": "serverless",
+      "depth": 4,
+      "aliases": [
+        "aws lambda",
+        "serverless functions"
+      ]
+    },
+    "docker": {
+      "id": "docker",
+      "canonical_name": "Docker",
+      "type": "tool",
+      "parent_id": "containerization_orchestration",
+      "depth": 3,
+      "aliases": [
+        "containerization",
+        "docker containers"
+      ]
+    },
+    "kubernetes": {
+      "id": "kubernetes",
+      "canonical_name": "Kubernetes",
+      "type": "tool",
+      "parent_id": "containerization_orchestration",
+      "depth": 3,
+      "aliases": [
+        "k8s",
+        "container orchestration"
+      ]
+    },
+    "helm": {
+      "id": "helm",
+      "canonical_name": "Helm",
+      "type": "tool",
+      "parent_id": "kubernetes",
+      "depth": 4,
+      "aliases": [
+        "helm charts"
+      ]
+    },
+    "terraform": {
+      "id": "terraform",
+      "canonical_name": "Terraform",
+      "type": "tool",
+      "parent_id": "infrastructure_as_code",
+      "depth": 3,
+      "aliases": [
+        "hashicorp terraform"
+      ]
+    },
+    "cloudformation": {
+      "id": "cloudformation",
+      "canonical_name": "CloudFormation",
+      "type": "tool",
+      "parent_id": "infrastructure_as_code",
+      "depth": 3,
+      "aliases": [
+        "aws cloudformation"
+      ]
+    },
+    "ansible": {
+      "id": "ansible",
+      "canonical_name": "Ansible",
+      "type": "tool",
+      "parent_id": "infrastructure_as_code",
+      "depth": 3,
+      "aliases": [
+        "configuration management"
+      ]
+    },
+    "github_actions": {
+      "id": "github_actions",
+      "canonical_name": "GitHub Actions",
+      "type": "tool",
+      "parent_id": "ci_cd",
+      "depth": 3,
+      "aliases": [
+        "gha",
+        "github action"
+      ]
+    },
+    "gitlab_ci": {
+      "id": "gitlab_ci",
+      "canonical_name": "GitLab CI",
+      "type": "tool",
+      "parent_id": "ci_cd",
+      "depth": 3,
+      "aliases": [
+        "gitlab pipeline"
+      ]
+    },
+    "jenkins": {
+      "id": "jenkins",
+      "canonical_name": "Jenkins",
+      "type": "tool",
+      "parent_id": "ci_cd",
+      "depth": 3,
+      "aliases": [
+        "jenkins server"
+      ]
+    },
+    "linux": {
+      "id": "linux",
+      "canonical_name": "Linux",
+      "type": "technology",
+      "parent_id": "operating_systems",
+      "depth": 3,
+      "aliases": [
+        "unix",
+        "ubuntu",
+        "debian",
+        "redhat",
+        "centos"
+      ]
+    },
+    "relational_databases": {
+      "id": "relational_databases",
+      "canonical_name": "Relational Databases",
+      "type": "concept",
+      "parent_id": "databases",
+      "depth": 3,
+      "aliases": [
+        "rdbms",
+        "sql databases"
+      ]
+    },
+    "nosql_databases": {
+      "id": "nosql_databases",
+      "canonical_name": "NoSQL Databases",
+      "type": "concept",
+      "parent_id": "databases",
+      "depth": 3,
+      "aliases": [
+        "nosql",
+        "document store",
+        "key-value"
+      ]
+    },
+    "vector_databases": {
+      "id": "vector_databases",
+      "canonical_name": "Vector Databases",
+      "type": "concept",
+      "parent_id": "databases",
+      "depth": 3,
+      "aliases": [
+        "vector db",
+        "vector store",
+        "vector search"
+      ]
+    },
+    "sql": {
+      "id": "sql",
+      "canonical_name": "SQL",
+      "type": "technology",
+      "parent_id": "relational_databases",
+      "depth": 4,
+      "aliases": [
+        "structured query language"
+      ]
+    },
+    "postgresql": {
+      "id": "postgresql",
+      "canonical_name": "PostgreSQL",
+      "type": "technology",
+      "parent_id": "relational_databases",
+      "depth": 4,
+      "aliases": [
+        "postgres",
+        "pgsql"
+      ]
+    },
+    "mysql": {
+      "id": "mysql",
+      "canonical_name": "MySQL",
+      "type": "technology",
+      "parent_id": "relational_databases",
+      "depth": 4,
+      "aliases": [
+        "mariadb"
+      ]
+    },
+    "mongodb": {
+      "id": "mongodb",
+      "canonical_name": "MongoDB",
+      "type": "technology",
+      "parent_id": "nosql_databases",
+      "depth": 4,
+      "aliases": [
+        "mongo"
+      ]
+    },
+    "redis": {
+      "id": "redis",
+      "canonical_name": "Redis",
+      "type": "technology",
+      "parent_id": "nosql_databases",
+      "depth": 4,
+      "aliases": [
+        "redis cache"
+      ]
+    },
+    "cassandra": {
+      "id": "cassandra",
+      "canonical_name": "Cassandra",
+      "type": "technology",
+      "parent_id": "nosql_databases",
+      "depth": 4,
+      "aliases": [
+        "apache cassandra"
+      ]
+    },
+    "chroma": {
+      "id": "chroma",
+      "canonical_name": "Chroma",
+      "type": "tool",
+      "parent_id": "vector_databases",
+      "depth": 4,
+      "aliases": [
+        "chromadb"
+      ]
+    },
+    "pinecone": {
+      "id": "pinecone",
+      "canonical_name": "Pinecone",
+      "type": "tool",
+      "parent_id": "vector_databases",
+      "depth": 4,
+      "aliases": [
+        "pinecone vector db"
+      ]
+    },
+    "qdrant": {
+      "id": "qdrant",
+      "canonical_name": "Qdrant",
+      "type": "tool",
+      "parent_id": "vector_databases",
+      "depth": 4,
+      "aliases": [
+        "qdrant vector db"
+      ]
+    },
+    "milvus": {
+      "id": "milvus",
+      "canonical_name": "Milvus",
+      "type": "tool",
+      "parent_id": "vector_databases",
+      "depth": 4,
+      "aliases": [
+        "milvus vector db"
+      ]
+    },
+    "snowflake": {
+      "id": "snowflake",
+      "canonical_name": "Snowflake",
+      "type": "technology",
+      "parent_id": "data_warehousing",
+      "depth": 3,
+      "aliases": [
+        "snowflake db",
+        "snowflake warehouse"
+      ]
+    },
+    "bigquery": {
+      "id": "bigquery",
+      "canonical_name": "BigQuery",
+      "type": "technology",
+      "parent_id": "data_warehousing",
+      "depth": 3,
+      "aliases": [
+        "google bigquery"
+      ]
+    },
+    "dbt": {
+      "id": "dbt",
+      "canonical_name": "dbt",
+      "type": "tool",
+      "parent_id": "data_engineering",
+      "depth": 3,
+      "aliases": [
+        "data build tool",
+        "dbt-core"
+      ]
+    },
+    "airflow": {
+      "id": "airflow",
+      "canonical_name": "Airflow",
+      "type": "tool",
+      "parent_id": "data_engineering",
+      "depth": 3,
+      "aliases": [
+        "apache airflow"
+      ]
+    },
+    "kafka": {
+      "id": "kafka",
+      "canonical_name": "Kafka",
+      "type": "technology",
+      "parent_id": "data_engineering",
+      "depth": 3,
+      "aliases": [
+        "apache kafka",
+        "event streaming"
+      ]
+    },
+    "apache_spark": {
+      "id": "apache_spark",
+      "canonical_name": "Apache Spark",
+      "type": "technology",
+      "parent_id": "data_engineering",
+      "depth": 3,
+      "aliases": [
+        "spark",
+        "pyspark"
+      ]
+    },
+    "pandas": {
+      "id": "pandas",
+      "canonical_name": "Pandas",
+      "type": "library",
+      "parent_id": "data_processing",
+      "depth": 3,
+      "aliases": [
+        "pandas library",
+        "pd"
+      ]
+    },
+    "numpy": {
+      "id": "numpy",
+      "canonical_name": "NumPy",
+      "type": "library",
+      "parent_id": "data_processing",
+      "depth": 3,
+      "aliases": [
+        "numpy library",
+        "np"
+      ]
+    },
+    "figma": {
+      "id": "figma",
+      "canonical_name": "Figma",
+      "type": "tool",
+      "parent_id": "ui_design",
+      "depth": 3,
+      "aliases": [
+        "figma design"
+      ]
+    },
+    "adobe_xd": {
+      "id": "adobe_xd",
+      "canonical_name": "Adobe XD",
+      "type": "tool",
+      "parent_id": "ui_design",
+      "depth": 3,
+      "aliases": [
+        "xd"
+      ]
+    },
+    "prototyping": {
+      "id": "prototyping",
+      "canonical_name": "Prototyping",
+      "type": "technique",
+      "parent_id": "ux_design",
+      "depth": 3,
+      "aliases": [
+        "interactive prototypes",
+        "click-through prototype"
+      ]
+    },
+    "wireframing": {
+      "id": "wireframing",
+      "canonical_name": "Wireframing",
+      "type": "technique",
+      "parent_id": "ux_design",
+      "depth": 3,
+      "aliases": [
+        "wireframes",
+        "low-fi wireframes"
+      ]
+    },
+    "user_research": {
+      "id": "user_research",
+      "canonical_name": "User Research",
+      "type": "technique",
+      "parent_id": "ux_design",
+      "depth": 3,
+      "aliases": [
+        "user interviews",
+        "usability testing",
+        "ux research"
+      ]
+    },
+    "frontend_javascript": {
+      "id": "frontend_javascript",
+      "canonical_name": "JavaScript (Frontend)",
+      "type": "technology",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "javascript",
+        "js",
+        "vanilla js",
+        "es6",
+        "frontend javascript"
+      ]
+    },
+    "frontend_typescript": {
+      "id": "frontend_typescript",
+      "canonical_name": "TypeScript (Frontend)",
+      "type": "technology",
+      "parent_id": "frontend_development",
+      "depth": 4,
+      "aliases": [
+        "typescript",
+        "ts",
+        "frontend typescript"
+      ]
+    },
+    "backend_javascript": {
+      "id": "backend_javascript",
+      "canonical_name": "JavaScript (Backend/Node)",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "javascript",
+        "js",
+        "node.js",
+        "nodejs",
+        "backend javascript"
+      ]
+    },
+    "backend_typescript": {
+      "id": "backend_typescript",
+      "canonical_name": "TypeScript (Backend)",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "typescript",
+        "ts",
+        "backend typescript",
+        "ts node"
+      ]
+    },
+    "backend_python": {
+      "id": "backend_python",
+      "canonical_name": "Python (Backend)",
+      "type": "technology",
+      "parent_id": "backend_development",
+      "depth": 4,
+      "aliases": [
+        "python",
+        "py",
+        "python3",
+        "backend python"
+      ]
+    },
+    "ai_python": {
+      "id": "ai_python",
+      "canonical_name": "Python (AI/ML)",
+      "type": "technology",
+      "parent_id": "ai_machine_learning",
+      "depth": 2,
+      "aliases": [
+        "python",
+        "py",
+        "python3",
+        "ai python"
+      ]
+    },
+    "data_python": {
+      "id": "data_python",
+      "canonical_name": "Python (Data Processing)",
+      "type": "technology",
+      "parent_id": "data_processing",
+      "depth": 3,
+      "aliases": [
+        "python",
+        "py",
+        "python3",
+        "data science python"
+      ]
+    },
+    "c": {
+      "id": "c",
+      "canonical_name": "C",
+      "type": "technology",
+      "parent_id": "systems_programming",
+      "depth": 3,
+      "aliases": [
+        "c",
+        "c language"
+      ]
+    }
+  }
+}
+
+  </script>
+
+  <script>
+    // --- 1. Load Data ---
+    const RAW = JSON.parse(document.getElementById('taxonomy-raw-data').textContent);
+    const NODES = RAW.nodes;
+    const ROOT_ID = RAW.metadata.root || 'computer_science';
+
+    const TYPE_COLORS = {
+      domain: '#a855f7',
+      subdomain: '#3b82f6',
+      concept: '#06b6d4',
+      technology: '#10b981',
+      framework: '#f59e0b',
+      tool: '#ec4899',
+      library: '#818cf8',
+      programming_language: '#f43f5e',
+      technique: '#14b8a6'
+    };
+
+    // Vertical Card & Spacing Dimensions
+    const CARD_W = 174;
+    const CARD_H = 34;
+    const COL_GAP = 192;
+    const LEVEL_GAP = 110;
+
+    let selectedNodeId = ROOT_ID;
+
+    // --- 2. Calculate Vertical Tree Layout (Top-to-Bottom) ---
+    const childrenMap = {};
+    for (const id in NODES) {
+      childrenMap[id] = [];
+    }
+    for (const id in NODES) {
+      const p = NODES[id].parent_id;
+      if (p && childrenMap[p]) {
+        childrenMap[p].push(id);
+      }
+    }
+
+    let leafCount = 0;
+    const positions = {};
+
+    function computeVerticalLayout(nodeId, depth) {
+      const children = childrenMap[nodeId] || [];
+      const y = depth * LEVEL_GAP + 40;
+
+      if (children.length === 0) {
+        const x = leafCount * COL_GAP + 40;
+        leafCount++;
+        positions[nodeId] = { x: x, y: y, depth: depth, minX: x, maxX: x };
+        return;
+      }
+
+      for (let i = 0; i < children.length; i++) {
+        computeVerticalLayout(children[i], depth + 1);
+      }
+
+      const firstChild = positions[children[0]];
+      const lastChild = positions[children[children.length - 1]];
+      const minX = firstChild.minX;
+      const maxX = lastChild.maxX;
+      const x = (minX + maxX) / 2;
+
+      positions[nodeId] = { x: x, y: y, depth: depth, minX: minX, maxX: maxX };
+    }
+
+    computeVerticalLayout(ROOT_ID, 0);
+
+    // --- 3. Render Nodes & Vertical Links in SVG ---
+    const linksGroup = document.getElementById('links-group');
+    const nodesGroup = document.getElementById('nodes-group');
+    const viewport = document.getElementById('viewport');
+
+    // Draw Smooth Vertical Links (Top to Bottom Bézier)
+    let linksHtml = '';
+    for (const id in NODES) {
+      const node = NODES[id];
+      if (node.parent_id && positions[node.parent_id] && positions[id]) {
+        const pPos = positions[node.parent_id];
+        const cPos = positions[id];
+
+        const x1 = pPos.x + (CARD_W / 2);
+        const y1 = pPos.y + CARD_H;
+        const x2 = cPos.x + (CARD_W / 2);
+        const y2 = cPos.y;
+        const midY = (y1 + y2) / 2;
+
+        const d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2;
+        linksHtml += '<path id="link-' + id + '" class="link-path" d="' + d + '" data-target="' + id + '" data-source="' + node.parent_id + '"></path>';
+      }
+    }
+    linksGroup.innerHTML = linksHtml;
+
+    // Draw Node Cards
+    let nodesHtml = '';
+    for (const id in NODES) {
+      const node = NODES[id];
+      const pos = positions[id];
+      if (!pos) continue;
+
+      const color = TYPE_COLORS[node.type] || '#6366f1';
+      const shortType = node.type.length > 18 ? node.type.substring(0, 16) + '..' : node.type;
+
+      nodesHtml += '<g class="tree-node" id="node-' + id + '" data-id="' + id + '" transform="translate(' + pos.x + ',' + pos.y + ')">' +
+        '<rect class="node-rect" width="' + CARD_W + '" height="' + CARD_H + '"></rect>' +
+        '<circle class="node-type-dot" cx="12" cy="17" r="4" fill="' + color + '"></circle>' +
+        '<text class="node-title" x="22" y="15">' + escapeXml(node.canonical_name) + '</text>' +
+        '<text class="node-type-tag" x="22" y="27" fill="' + color + '">' + escapeXml(shortType) + '</text>' +
+      '</g>';
+    }
+    nodesGroup.innerHTML = nodesHtml;
+
+    function escapeXml(str) {
+      return (str || '').replace(/[&<>"']/g, function(m) {
+        switch (m) {
+          case '&': return '&amp;';
+          case '<': return '&lt;';
+          case '>': return '&gt;';
+          case '"': return '&quot;';
+          default: return '&#39;';
+        }
+      });
+    }
+
+    // --- 4. Node Click & Selection ---
+    nodesGroup.addEventListener('click', function(e) {
+      const g = e.target.closest('.tree-node');
+      if (g) {
+        const id = g.getAttribute('data-id');
+        selectNode(id);
+      }
+    });
+
+    function selectNode(id) {
+      if (!NODES[id]) return;
+      selectedNodeId = id;
+
+      // Update node styles
+      const allNodes = document.querySelectorAll('.tree-node');
+      for (let i = 0; i < allNodes.length; i++) {
+        allNodes[i].classList.toggle('selected', allNodes[i].getAttribute('data-id') === id);
+      }
+
+      // Highlight ancestor links
+      const allLinks = document.querySelectorAll('.link-path');
+      for (let i = 0; i < allLinks.length; i++) {
+        allLinks[i].classList.remove('active');
+      }
+
+      let curr = NODES[id];
+      while (curr && curr.parent_id) {
+        const link = document.getElementById('link-' + curr.id);
+        if (link) link.classList.add('active');
+        curr = NODES[curr.parent_id];
+      }
+
+      // Update Sidebar
+      updateSidebar(id);
+    }
+
+    // --- 5. Sidebar Data Display ---
+    function updateSidebar(id) {
+      const node = NODES[id];
+      if (!node) return;
+
+      document.getElementById('sbTitle').textContent = node.canonical_name;
+      document.getElementById('sbId').textContent = node.id;
+      document.getElementById('sbType').textContent = node.type;
+      document.getElementById('sbDepth').textContent = node.depth;
+
+      const color = TYPE_COLORS[node.type] || '#6366f1';
+      const typeBadge = document.getElementById('sbTypeBadge');
+      typeBadge.style.background = color + '22';
+      typeBadge.style.color = color;
+      document.getElementById('sbTypeDot').style.background = color;
+
+      // Parent
+      const parentRow = document.getElementById('sbParentRow');
+      if (node.parent_id && NODES[node.parent_id]) {
+        document.getElementById('sbParentSection').style.display = 'block';
+        const pNode = NODES[node.parent_id];
+        document.getElementById('sbParentName').textContent = pNode.canonical_name;
+        document.getElementById('sbParentBadge').textContent = pNode.type;
+        parentRow.setAttribute('data-target-id', pNode.id);
+      } else {
+        document.getElementById('sbParentSection').style.display = 'block';
+        document.getElementById('sbParentName').textContent = 'None (Root)';
+        document.getElementById('sbParentBadge').textContent = 'ROOT';
+        parentRow.removeAttribute('data-target-id');
+      }
+
+      // Aliases
+      const aliasesEl = document.getElementById('sbAliasesList');
+      if (node.aliases && node.aliases.length > 0) {
+        aliasesEl.innerHTML = node.aliases.map(function(a) {
+          return '<span class="alias-chip">' + escapeXml(a) + '</span>';
+        }).join('');
+      } else {
+        aliasesEl.innerHTML = '<span style="font-size:11px; color:#64748b;">No aliases defined</span>';
+      }
+
+      // Children
+      const children = childrenMap[id] || [];
+      document.getElementById('sbChildrenTotal').textContent = children.length;
+      document.getElementById('sbChildrenCount').textContent = children.length;
+
+      const childrenList = document.getElementById('sbChildrenList');
+      if (children.length > 0) {
+        childrenList.innerHTML = children.map(function(cId) {
+          const c = NODES[cId];
+          const cColor = TYPE_COLORS[c.type] || '#6366f1';
+          return '<div class="clickable-row" data-target-id="' + cId + '">' +
+            '<span>' + escapeXml(c.canonical_name) + '</span>' +
+            '<span class="badge" style="background:' + cColor + '20; color:' + cColor + '; border-color:' + cColor + '40;">' + c.type + '</span>' +
+          '</div>';
+        }).join('');
+      } else {
+        childrenList.innerHTML = '<div style="font-size:11px; color:#64748b; padding:4px;">Leaf node (no children)</div>';
+      }
+
+      // Descendants count
+      document.getElementById('sbDescendantsCount').textContent = countDescendants(id);
+
+      // Raw JSON
+      document.getElementById('sbJsonBox').textContent = JSON.stringify(node, null, 2);
+    }
+
+    // Delegated click for sidebar navigation
+    document.getElementById('sidebar').addEventListener('click', function(e) {
+      const row = e.target.closest('[data-target-id]');
+      if (row) {
+        const targetId = row.getAttribute('data-target-id');
+        selectNode(targetId);
+        centerOnNode(targetId);
+      }
+    });
+
+    function countDescendants(id) {
+      let count = 0;
+      function walk(currId) {
+        const ch = childrenMap[currId] || [];
+        count += ch.length;
+        for (let i = 0; i < ch.length; i++) {
+          walk(ch[i]);
+        }
+      }
+      walk(id);
+      return count;
+    }
+
+    // --- 6. Pan & Zoom Engine (Vanilla JS, 0 dependencies) ---
+    const container = document.getElementById('canvas-container');
+    let panX = 40;
+    let panY = 40;
+    let scale = 0.8;
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+
+    function applyTransform() {
+      viewport.setAttribute('transform', 'translate(' + panX + ',' + panY + ') scale(' + scale + ')');
+    }
+
+    container.addEventListener('mousedown', function(e) {
+      if (e.button !== 0) return;
+      isDragging = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+    });
+
+    window.addEventListener('mousemove', function(e) {
+      if (!isDragging) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      applyTransform();
+    });
+
+    window.addEventListener('mouseup', function() {
+      isDragging = false;
+    });
+
+    container.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      const newScale = Math.min(Math.max(scale * factor, 0.04), 3);
+
+      panX = mouseX - (mouseX - panX) * (newScale / scale);
+      panY = mouseY - (mouseY - panY) * (newScale / scale);
+      scale = newScale;
+      applyTransform();
+    }, { passive: false });
+
+    function centerRoot() {
+      const w = container.clientWidth;
+      const rootPos = positions[ROOT_ID];
+      scale = 0.8;
+      panX = (w / 2) - ((rootPos.x + CARD_W / 2) * scale);
+      panY = 40;
+      applyTransform();
+    }
+
+    function fitAll() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const rootPos = positions[ROOT_ID];
+      const treeW = (rootPos.maxX - rootPos.minX) + CARD_W + 120;
+      const treeH = 5 * LEVEL_GAP + CARD_H + 120;
+
+      const scaleX = w / treeW;
+      const scaleY = h / treeH;
+      scale = Math.min(Math.max(Math.min(scaleX, scaleY) * 0.95, 0.04), 1.0);
+
+      const midX = (rootPos.minX + rootPos.maxX + CARD_W) / 2;
+      panX = (w / 2) - (midX * scale);
+      panY = Math.max((h - treeH * scale) / 2, 20);
+      applyTransform();
+    }
+
+    function centerOnNode(id) {
+      const pos = positions[id];
+      if (!pos) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      panX = (w / 2) - ((pos.x + CARD_W / 2) * scale);
+      panY = (h / 2) - ((pos.y + CARD_H / 2) * scale);
+      applyTransform();
+    }
+
+    document.getElementById('btnZoomIn').addEventListener('click', function() {
+      scale = Math.min(scale * 1.25, 3);
+      applyTransform();
+    });
+
+    document.getElementById('btnZoomOut').addEventListener('click', function() {
+      scale = Math.max(scale * 0.8, 0.04);
+      applyTransform();
+    });
+
+    document.getElementById('btnZoomCenter').addEventListener('click', centerRoot);
+    document.getElementById('btnCenterRoot').addEventListener('click', centerRoot);
+    document.getElementById('btnFitAll').addEventListener('click', fitAll);
+    document.getElementById('btnReset').addEventListener('click', function() {
+      scale = 0.8;
+      centerRoot();
+    });
+
+    // --- 7. Search ---
+    const searchInput = document.getElementById('searchInput');
+    searchInput.addEventListener('input', function(e) {
+      const query = e.target.value.trim().toLowerCase();
+      const allTreeNodes = document.querySelectorAll('.tree-node');
+      for (let i = 0; i < allTreeNodes.length; i++) {
+        allTreeNodes[i].classList.remove('matched');
+      }
+
+      if (!query) return;
+
+      let firstMatch = null;
+      for (const id in NODES) {
+        const n = NODES[id];
+        const matchName = n.canonical_name.toLowerCase().includes(query);
+        const matchId = n.id.toLowerCase().includes(query);
+        const matchAlias = n.aliases && n.aliases.some(function(a) { return a.toLowerCase().includes(query); });
+
+        if (matchName || matchId || matchAlias) {
+          const el = document.getElementById('node-' + id);
+          if (el) el.classList.add('matched');
+          if (!firstMatch) firstMatch = id;
+        }
+      }
+
+      if (firstMatch) {
+        selectNode(firstMatch);
+        centerOnNode(firstMatch);
+      }
+    });
+
+    // Initial setup: select root and center on it
+    selectNode(ROOT_ID);
+    centerRoot();
+
+    window.addEventListener('resize', centerRoot);
+  </script>
+</body>
+</html>
